@@ -4682,8 +4682,9 @@
         }
 
         if (data && typeof data === 'object') {
-          // Flexible check across common Apps Script JSON conventions (valid, success, ok, status, result)
+          // Flexible check across common Apps Script JSON conventions (valido, valid, success, ok, status, result)
           const isOk =
+            data.valido === true ||
             data.valid === true ||
             data.success === true ||
             data.ok === true ||
@@ -4720,7 +4721,7 @@
           const postTxt = await postResp.text();
           let postData = null;
           try { postData = JSON.parse(postTxt); } catch (_) {}
-          if (postData && (postData.valid === true || postData.success === true || postData.ok === true || /^(ok|valid|valido|success)$/i.test(String(postData.status || postData.result || '')))) {
+          if (postData && (postData.valido === true || postData.valid === true || postData.success === true || postData.ok === true || /^(ok|valid|valido|success)$/i.test(String(postData.status || postData.result || '')))) {
             verified = true;
             const pStr = String(postData.plan || postData.tipo || '');
             detectedPlan = detectLicensePlanFromCodeOrResponse(rawCode, pStr);

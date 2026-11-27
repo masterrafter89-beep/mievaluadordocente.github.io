@@ -1,0 +1,21 @@
+{
+  "name": "Mi Evaluador Docente — Control Escolar SEP",
+  "short_name": "Mi Evaluador Docente",
+  "description": "Control integral de asistencia SEP, hojas de evaluación por campo formativo, diario del docente y calificación final ponderada.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0f2138",
+  "theme_color": "#162d4c",
+  "lang": "es-MX",
+  "categories": ["education", "productivity"],
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

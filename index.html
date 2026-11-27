@@ -909,7 +909,7 @@
           </div>
 
           <form onsubmit="handleActivateLicenseCode(event)" class="flex flex-col sm:flex-row gap-2.5">
-            <input type="text" id="licenseCodeInput" required placeholder="Escribe o pega tu código aquí (ej. PRO-2026-XXXX)..."
+            <input type="text" id="licenseCodeInput" required placeholder="Escribe tu código aquí (ej. MES-8528-XX o ANUAL-8528-XX)..."
               class="flex-1 px-4 py-3 rounded-xl bg-white text-slate-900 font-mono font-extrabold text-sm tracking-wider uppercase focus:ring-2 focus:ring-amber-400 focus:outline-none" />
             <button type="submit" id="activateLicenseSubmitBtn" class="px-6 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm shadow-sm flex items-center justify-center gap-2 shrink-0 transition">
               <i class="fa-solid fa-unlock-keyhole"></i>
@@ -918,6 +918,13 @@
           </form>
 
           <div id="licenseValidationFeedback" class="hidden rounded-xl px-4 py-3 text-xs font-bold"></div>
+
+          <div id="activeLicenseInfoBar" class="hidden items-center justify-between gap-2 pt-2 border-t border-slate-800 text-xs text-slate-300">
+            <span id="activeLicenseRemainingText" class="font-semibold text-emerald-300"></span>
+            <button type="button" onclick="deactivateCurrentLicenseForTesting()" class="text-slate-400 hover:text-red-300 underline font-semibold">
+              Cambiar código / Probar otra licencia
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -1239,12 +1246,34 @@
       };
     }
 
+    function getLicenseRemainingDays() {
+      if (!state || !state.license || !state.license.isPro) return 0;
+      const isFullCycle = state.license.plan === 'lifetime' || state.license.plan === 'cycle';
+      const maxDays = isFullCycle ? 365 : 30;
+      if (!state.license.activatedAt) return maxDays;
+      const activatedMs = new Date(state.license.activatedAt).getTime();
+      if (isNaN(activatedMs)) return maxDays;
+      const elapsedDays = Math.floor((Date.now() - activatedMs) / (1000 * 60 * 60 * 24));
+      return Math.max(0, maxDays - elapsedDays);
+    }
+
     function isProUnlocked() {
-      return Boolean(state && state.license && state.license.isPro);
+      if (!state || !state.license || !state.license.isPro) return false;
+      return getLicenseRemainingDays() > 0;
     }
 
     function isLifetimeLicense() {
-      return Boolean(state && state.license && state.license.isPro && state.license.plan === 'lifetime');
+      return Boolean(isProUnlocked() && (state.license.plan === 'lifetime' || state.license.plan === 'cycle'));
+    }
+
+    function detectLicensePlanFromCodeOrResponse(rawCode, serverPlanStr = '') {
+      const combined = `${String(rawCode || '')} ${String(serverPlanStr || '')}`.toUpperCase();
+      // Codes containing ANUAL (or CICLO, 199, VIT) activate the $199 Annual / Full School Year Plan (365 days)
+      if (/(ANUAL|CICLO|199|VIT|399|LIFE)/.test(combined)) {
+        return 'lifetime';
+      }
+      // Codes containing MES (or PROFE) activate the $49 Monthly Plan (30 days)
+      return 'annual';
     }
 
     function requireProFeature(featureReason) {
@@ -4554,17 +4583,50 @@
         reasonEl.textContent = 'Adquiere tu licencia con Mercado Pago ($49 Mensual o $199 Todo el Ciclo Escolar) o ingresa tu código de activación.';
       }
 
+      const infoBar = document.getElementById('activeLicenseInfoBar');
+      const remText = document.getElementById('activeLicenseRemainingText');
+
       if (isProUnlocked()) {
-        statusBadge.textContent = isLifetimeLicense() ? 'LICENCIA CICLO ESCOLAR ACTIVA ($199)' : 'LICENCIA MENSUAL ACTIVA ($49)';
+        const remDays = getLicenseRemainingDays();
+        statusBadge.textContent = isLifetimeLicense()
+          ? `LICENCIA CICLO ESCOLAR ACTIVA ($199 · ${remDays} días)`
+          : `LICENCIA MENSUAL ACTIVA ($49 · Quedan ${remDays} días)`;
         statusBadge.className = 'text-[11px] font-black uppercase px-2.5 py-0.5 rounded-full bg-emerald-400 text-slate-950';
         codeInput.value = state.license.code || '';
+        if (infoBar && remText) {
+          infoBar.classList.remove('hidden');
+          infoBar.classList.add('flex');
+          remText.innerHTML = `<i class="fa-solid fa-shield-check mr-1"></i>Código activo: <strong>${escapeHtml(state.license.code)}</strong> (${isLifetimeLicense() ? 'Plan Todo el Ciclo Escolar $199' : `Plan Mensual $49 — ${remDays} días restantes`})`;
+        }
       } else {
-        statusBadge.textContent = 'Versión Gratuita';
+        const isExpired = state && state.license && state.license.isPro && getLicenseRemainingDays() <= 0;
+        statusBadge.textContent = isExpired ? 'Licencia Mensual Vencida (30 días)' : 'Versión Gratuita';
         statusBadge.className = 'text-[11px] font-black uppercase px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950';
+        if (infoBar) {
+          infoBar.classList.add('hidden');
+          infoBar.classList.remove('flex');
+        }
       }
 
       modal.classList.remove('hidden');
       modal.classList.add('flex');
+    }
+
+    function deactivateCurrentLicenseForTesting() {
+      if (!confirm('¿Desactivar el código actual en este navegador para probar otro código o volver a la Versión Gratuita? (Tus grupos y alumnos NO se borrarán).')) return;
+      state.license = {
+        isPro: false,
+        plan: 'free',
+        code: '',
+        activatedAt: null,
+        deviceId: getOrCreateDeviceId()
+      };
+      document.getElementById('licenseCodeInput').value = '';
+      saveState(false);
+      updateLicenseUIElements();
+      renderApp();
+      openLicenseModal();
+      showToast('Licencia desactivada en este navegador. Lista para probar otro código.', 'info');
     }
 
     function closeLicenseModal() {
@@ -4600,7 +4662,7 @@
       feedback.textContent = 'Verificando código con el servidor de licencias...';
 
       let verified = false;
-      let detectedPlan = rawCode.includes('VIT') || rawCode.includes('399') || rawCode.includes('LIFE') ? 'lifetime' : 'annual';
+      let detectedPlan = detectLicensePlanFromCodeOrResponse(rawCode);
       let serverMessage = '';
 
       try {
@@ -4630,10 +4692,8 @@
 
           if (isOk) {
             verified = true;
-            const planStr = String(data.plan || data.tipo || data.type || '').toLowerCase();
-            if (planStr.includes('vit') || planStr.includes('399') || planStr.includes('life')) {
-              detectedPlan = 'lifetime';
-            }
+            const planStr = String(data.plan || data.tipo || data.type || '');
+            detectedPlan = detectLicensePlanFromCodeOrResponse(rawCode, planStr);
             serverMessage = data.message || data.mensaje || '¡Código validado correctamente en Google Sheets!';
           } else {
             serverMessage = data.message || data.mensaje || data.error || 'El código ingresado no es válido o ya fue utilizado.';
@@ -4641,9 +4701,9 @@
         } else {
           // Plain text response from Apps Script
           const cleanTxt = textResp.trim();
-          if (/^(ok|valid|valido|válido|success|true|activo|aprobado|vitalicio|anual)/i.test(cleanTxt) && !/invalid|invalido|error|usado|false|no\s+existe/i.test(cleanTxt)) {
+          if (/^(ok|valid|valido|válido|success|true|activo|aprobado|vitalicio|anual|ciclo)/i.test(cleanTxt) && !/invalid|invalido|error|usado|false|no\s+existe/i.test(cleanTxt)) {
             verified = true;
-            if (/vit|399|life/i.test(cleanTxt)) detectedPlan = 'lifetime';
+            detectedPlan = detectLicensePlanFromCodeOrResponse(rawCode, cleanTxt);
             serverMessage = '¡Código validado con éxito!';
           } else {
             serverMessage = cleanTxt && cleanTxt.length < 140 ? cleanTxt : 'El código no fue encontrado o ya fue utilizado.';
@@ -4662,11 +4722,12 @@
           try { postData = JSON.parse(postTxt); } catch (_) {}
           if (postData && (postData.valid === true || postData.success === true || postData.ok === true || /^(ok|valid|valido|success)$/i.test(String(postData.status || postData.result || '')))) {
             verified = true;
-            const pStr = String(postData.plan || postData.tipo || '').toLowerCase();
-            if (pStr.includes('vit') || pStr.includes('399')) detectedPlan = 'lifetime';
+            const pStr = String(postData.plan || postData.tipo || '');
+            detectedPlan = detectLicensePlanFromCodeOrResponse(rawCode, pStr);
             serverMessage = postData.message || postData.mensaje || '¡Código validado correctamente!';
           } else if (/^(ok|valid|valido|válido|success|true|activo)/i.test(postTxt.trim())) {
             verified = true;
+            detectedPlan = detectLicensePlanFromCodeOrResponse(rawCode, postTxt);
             serverMessage = '¡Código validado correctamente!';
           } else {
             serverMessage = (postData && (postData.message || postData.mensaje)) || 'No se pudo validar el código. Verifica que esté escrito correctamente.';

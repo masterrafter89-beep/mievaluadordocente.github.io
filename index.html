@@ -898,13 +898,13 @@
             <div>
               <h4 class="text-sm font-extrabold flex items-center gap-2 text-amber-300">
                 <i class="fa-solid fa-key"></i>
-                <span>¿Ya realizaste tu pago y tienes tu código de activación?</span>
+                <span>¿Ya realizaste tu pago o prefieres pagar por Transferencia Directa?</span>
               </h4>
-              <p class="text-xs text-slate-300">Ingresa tu código abajo para validarlo en línea y desbloquear tu licencia inmediatamente:</p>
+              <p class="text-xs text-slate-300">Solicita los datos de transferencia o tu código por WhatsApp, e ingrésalo abajo para desbloquear tu licencia:</p>
             </div>
             <button type="button" onclick="contactSellerWhatsApp()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-2xs">
               <i class="fa-brands fa-whatsapp text-sm"></i>
-              <span>Ya pagué · Solicitar mi código por WhatsApp</span>
+              <span>Ya pagué o prefiero Transferencia · Solicitar por WhatsApp</span>
             </button>
           </div>
 
@@ -4643,7 +4643,7 @@
     }
 
     function contactSellerWhatsApp() {
-      const msg = encodeURIComponent('Hola, realicé mi pago de Mi Evaluador Docente PRO por Mercado Pago y deseo solicitar mi código de activación.');
+      const msg = encodeURIComponent('Hola, me interesa activar Mi Evaluador Docente PRO ($49 Mensual / $199 Todo el Ciclo). Ya realicé mi pago o deseo que me proporciones los datos para pagar por transferencia directa y recibir mi código de activación.');
       window.open(`https://wa.me/${SELLER_WHATSAPP_NUMBER}?text=${msg}`, '_blank', 'noopener');
     }
 

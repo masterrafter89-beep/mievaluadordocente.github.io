@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mi-evaluador-docente-pwa-v9';
+const CACHE_NAME = 'mi-evaluador-docente-pwa-v12';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
